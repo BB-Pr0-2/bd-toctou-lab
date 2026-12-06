@@ -1,0 +1,41 @@
+name: branch-deploy
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  pull-requests: write
+  deployments: write
+  contents: write
+  checks: read
+  statuses: read
+jobs:
+  deploy:
+    if: ${{ github.event.issue.pull_request }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: timing-marker-before
+        run: |
+          echo "comment_created_at = ${{ github.event.comment.created_at }}"
+          echo "job_start_utc      = $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      - uses: github/branch-deploy@v12
+        id: bd
+        with:
+          environment: production
+          allow_forks: "true"
+      - name: selected-ref
+        run: |
+          echo "continue = ${{ steps.bd.outputs.continue }}"
+          echo "sha      = ${{ steps.bd.outputs.sha }}"
+          echo "ref      = ${{ steps.bd.outputs.ref }}"
+          echo "fork     = ${{ steps.bd.outputs.fork }}"
+      - if: ${{ steps.bd.outputs.continue == 'true' }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.bd.outputs.sha }}
+          persist-credentials: false
+      - if: ${{ steps.bd.outputs.continue == 'true' }}
+        name: DEPLOY
+        run: |
+          echo "=== DEPLOYING $(git rev-parse HEAD) ==="
+          echo "=== MARKER: ==="
+          cat DEPLOY_MARKER
